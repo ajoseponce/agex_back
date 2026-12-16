@@ -1,0 +1,584 @@
+const express= require('express');
+const router = express();
+// libreria que utilizaremos para la encriptacion de los password
+const bcrypt= require('bcrypt');
+// // libreria que utilizaremos para la generacion de nuesrto token/
+const jwt= require('jsonwebtoken');
+//////archivo de coneccion
+const mysqlConeccion = require('../bd/bd');
+//////fin archivo de coneccion
+
+///////ruta raiz
+router.get('/', (req, res)=>{
+    res.send('hola esta funcionando');
+});
+router.post('/buscar', (req, res)=>{
+    const { dni, sexo } =req.body
+    console.log(req.body);
+});
+
+router.post('/login', (req, res)=>{
+    
+    const {usuario, password} =req.body
+    // const bcrypt = require('bcrypt');
+// console.log(bcrypt.hashSync('admin', 10));
+    if (usuario != undefined && password != undefined) {
+        mysqlConeccion.query(
+            'SELECT u.id_usuario, u.usuario, u.rol, u.password, u.apellido_nombre FROM usuarios u WHERE u.usuario = ?',
+            [usuario],
+            (err, rows) => {
+
+            if (err) {
+                console.log('ERROR MYSQL LOGIN:', err.sqlMessage);
+                return res.json({
+                status: false,
+                mensaje: "Error en el servidor"
+                });
+            }
+
+            if (rows.length == 0) {
+                return res.json({
+                status: false,
+                mensaje: "El usuario no existe"
+                });
+            }
+
+            const bcryptPassword = bcrypt.compareSync(password, rows[0].password);
+            if (!bcryptPassword) {
+                return res.json({
+                status: false,
+                mensaje: "La contraseña es incorrecta"
+                });
+            }
+
+            jwt.sign({ usuario: rows[0] }, process.env.JWT_SECRET, { expiresIn: '1200s' }, (err, token) => {
+                if (err) {
+                console.log('ERROR JWT:', err.sqlMessage || err.message);
+                return res.json({
+                    status: false,
+                    mensaje: "Error generando token"
+                });
+                }
+
+                return res.json({
+                status: true,
+                datos: rows,
+                token: token
+                });
+            });
+            }
+        );
+        }else{
+        res.json({
+            status: false,
+            mensaje:"Faltan completar datos"
+        });
+    }
+});
+/////////////candidatos
+router.get('/candidatos', (req, res)=>{
+        mysqlConeccion.query('select * from candidatos where estado="A" order by nombre', (err, registro)=>{
+            if(!err){
+                res.json(registro);
+            }else{
+                console.log(err)
+            }
+        })
+       
+});
+router.post('/candidatos', (req, res)=>{
+
+    const { nombre, color, tipo_candidato, estado } =req.body
+     console.log(req.body);
+            let query=`INSERT INTO candidatos (nombre,color, tipo_candidato, estado) VALUES ('${nombre}','${color}','${tipo_candidato}', 'A')`;
+            mysqlConeccion.query(query, (err, registros)=>{
+                if(!err){
+                    res.json({
+                        status: true,
+                        mensaje:"El candidato se dio de Alta correctamente"
+                    });
+                    // res.send('Se inserto correctamente nuestro dato: '+nombre);
+                }else{
+                    console.log(err)
+                }
+            })
+   
+});
+router.get('/candidato/:id',(req, res)=>{
+
+    const  { id } = req.params;
+            mysqlConeccion.query('select * from candidatos where id=?',[id], (err, registros)=>{
+                if(!err){
+                    res.json(registros);
+                }else{
+                    console.log(err)
+                }
+            })
+   
+});
+
+router.put('/candidato' , (req, res)=>{
+    const { nombre, color , tipo_candidato, id_candidato } =req.body  
+    console.log(req.body)
+    let query=`UPDATE candidatos SET  nombre='${nombre}', color='${color}', tipo_candidato='${tipo_candidato}' WHERE id='${id_candidato}'`;
+    mysqlConeccion.query(query, (err, registros)=>{
+        if(!err){
+            res.json({
+                status: true
+            });
+
+        }else{
+            console.log(err)
+        }
+    })
+       
+});
+
+
+/////////////////////////
+///////////agrupaciones//////////////
+/////////////////////////
+
+router.get('/agrupaciones', (req, res)=>{
+    mysqlConeccion.query('select * from agrupaciones', (err, registro)=>{
+        if(!err){
+            res.json(registro);
+        }else{
+            console.log(err)
+        }
+    })
+   
+});
+router.post('/agrupaciones', (req, res)=>{
+
+const { nombre, referente, referente_numero, contacto, contacto_numero, color } =req.body
+ console.log(req.body);
+        let query=`INSERT INTO agrupaciones (nombre, referente, referente_numero, contacto, contacto_numero, color) VALUES ('${nombre.toUpperCase()}','${referente}','${referente_numero}','${contacto}','${contacto_numero}', '${color}')`;
+        mysqlConeccion.query(query, (err, registros)=>{
+            if(!err){
+                res.json({
+                    status: true,
+                    mensaje:"la agrupacion se dio de Alta correctamente"
+                });
+                // res.send('Se inserto correctamente nuestro dato: '+nombre);
+            }else{
+                console.log(err)
+            }
+        })
+
+});
+router.get('/agrupacion/:id',(req, res)=>{
+
+const  { id } = req.params;
+        mysqlConeccion.query('select * from agrupaciones where id=?',[id], (err, registros)=>{
+            if(!err){
+                res.json(registros);
+            }else{
+                console.log(err)
+            }
+        })
+
+});
+
+router.put('/agrupacion' , (req, res)=>{
+const { nombre, color , referente, referente_numero, contacto, contacto_numero, id_agrupacion } =req.body  
+console.log(req.body)
+let query=`UPDATE agrupaciones SET  nombre='${nombre}', color='${color}', referente='${referente}', referente_numero='${referente_numero}', contacto='${contacto}', contacto_numero='${contacto_numero}' WHERE id='${id_agrupacion}'`;
+mysqlConeccion.query(query, (err, registros)=>{
+    if(!err){
+        res.json({
+            status: true
+        });
+
+    }else{
+        console.log(err)
+    }
+})
+   
+});
+
+/////////////////////////
+///////////agendas//////////////
+/////////////////////////
+
+router.post('/buscar_agendas', (req, res)=>{
+    const { id_circuito_filtro, fecha_desde , fecha_hasta, id_candidato_filtro, id_agrupacion_filtro } =req.body  
+    console.log(req.body)
+    let query ='select DATE_FORMAT(a.fecha, "%d-%m-%Y") fecha, a.hora, UPPER(ag.nombre) agrupacion, UPPER(a.direccion) direccion, UPPER(a.tematica) tematica, UPPER(a.referente_nombre) referente_nombre, UPPER(a.referente_telefono) referente_telefono, a.id_circuito circuito, a.ubicacion, COALESCE(NULLIF((SELECT GROUP_CONCAT(DISTINCT c_rel.nombre ORDER BY c_rel.nombre SEPARATOR ", ") FROM agendas_candidatos ac_rel INNER JOIN candidatos c_rel ON c_rel.id = ac_rel.id_candidato WHERE ac_rel.id_agenda = a.id), ""), c.nombre) candidatos, a.avisa_candidato, a.avisa_agrupacion, a.estado, a.tipo_reunion, a.id from agendas a LEFT JOIN candidatos c on c.id=a.id_candidato LEFT JOIN agrupaciones ag on ag.id=a.id_agrupacion WHERE a.fecha > "2023-05-31"'
+    if(id_circuito_filtro){
+        query=query +` AND a.id_circuito = '${id_circuito_filtro}'`;
+    }
+    const candidatosFiltro = Array.isArray(id_candidato_filtro)
+        ? id_candidato_filtro.map(Number).filter(Number.isInteger)
+        : id_candidato_filtro === '' || id_candidato_filtro === null || id_candidato_filtro === undefined
+            ? []
+            : [Number(id_candidato_filtro)].filter(Number.isInteger);
+    if (candidatosFiltro.length) {
+        const ids = candidatosFiltro.join(',');
+        query=query +` AND (a.id_candidato IN (${ids}) OR EXISTS (SELECT 1 FROM agendas_candidatos ac_filtro WHERE ac_filtro.id_agenda = a.id AND ac_filtro.id_candidato IN (${ids})))`;
+    }
+    if(id_agrupacion_filtro){
+        query=query +` AND id_agrupacion = '${id_agrupacion_filtro}'`;
+    }
+    if(fecha_desde){
+        query=query +` AND fecha >= '${fecha_desde}'`;
+    }
+    if(fecha_hasta){
+        query=query +` AND fecha <= '${fecha_hasta}'`;
+    }
+    query=query +` ORDER BY a.fecha DESC`
+    mysqlConeccion.query(query, (err, registro)=>{
+        if(!err){
+            res.json(registro);
+        }else{
+            console.log(err)
+        }
+    })
+   
+});
+// graba agendas
+
+router.post('/agendas', (req, res)=>{
+
+const { tematica, id_circuito, referente_nombre, referente_telefono, id_candidato, fecha, hora, id_agrupacion, direccion, ubicacion, estado, tipo_reunion, cantidad_personas } =req.body
+
+//  console.log(id_candidato)
+        let query=`INSERT INTO agendas (tematica, id_circuito, referente_nombre, referente_telefono, id_candidato, fecha, hora, id_agrupacion, direccion, ubicacion, estado, tipo_reunion,cantidad_personas) VALUES ('${tematica}','${id_circuito}','${referente_nombre}','${referente_telefono}',999,'${fecha}','${hora}','${id_agrupacion}','${direccion}','${ubicacion}', '${estado}', '${tipo_reunion}', '${cantidad_personas}')`;
+        mysqlConeccion.query(query, (err, registros)=>{
+            const id_agenda_insertado = registros.insertId;
+            console.log("ID de la agenda insertada:", id_agenda_insertado);
+
+            // Asumiendo que recibís un array de candidatos en d_candidato
+            let inserts = id_candidato.map(c => [id_agenda_insertado, c.id]);
+
+            if (inserts.length > 0) {
+            let insertCandidatosQuery = `INSERT INTO agendas_candidatos (id_agenda, id_candidato) VALUES ?`;
+
+            mysqlConeccion.query(insertCandidatosQuery, [inserts], (err2, result2) => {
+                if (!err2) {
+                res.json({
+                    status: true,
+                    mensaje: "La agrupación y los candidatos se dieron de alta correctamente"
+                });
+                } else {
+                console.error("Error al insertar candidatos:", err2);
+                res.status(500).json({
+                    status: false,
+                    mensaje: "La agenda se creó pero falló la asociación de candidatos"
+                });
+                }
+            });
+            } else {
+            res.json({
+                status: true,
+                mensaje: "La agrupación se dio de alta correctamente (sin candidatos)"
+            });
+            }
+        })
+
+});
+// trae datos de la agenda
+router.get('/agenda/:id',(req, res)=>{
+const  { id } = req.params;
+        mysqlConeccion.query('select a.* , DATE_FORMAT(a.fecha, "%Y-%m-%d") fecha  from agendas a where a.id=?',[id], (err, registros)=>{
+            if(!err){
+                res.json(registros);
+            }else{
+                console.log(err)
+            }
+        })
+
+});
+// trae candidatos de la agenda
+router.get('/candidatosenAgenda/:id_agenda', (req, res) => {
+    const { id_agenda } = req.params;
+  
+    const query = `
+      SELECT c.*
+      FROM candidatos c
+      INNER JOIN agendas_candidatos ac ON c.id = ac.id_candidato
+      WHERE ac.id_agenda = ?
+    `;
+  
+    mysqlConeccion.query(query, [id_agenda], (err, resultados) => {
+      if (!err) {
+        res.json(resultados);
+      } else {
+        console.error(err);
+        res.status(500).json({ error: 'Error al obtener los candidatos en la agenda' });
+      }
+    });
+  });
+// trae candidatos sin la agenda 
+router.get('/CandidatosSinAgendaSeleccionada/:id_agenda',(req, res)=>{
+    const  { id_agenda } = req.params;
+            mysqlConeccion.query('SELECT c.* FROM candidatos c WHERE c.id NOT IN (SELECT ac.id_candidato FROM agendas_candidatos ac WHERE ac.id_agenda =?)',[id_agenda], (err, registros)=>{
+                if (!err) {
+                    res.json(registros);
+                  } else {
+                    console.error(err);
+                    res.status(500).json({ error: 'Error al obtener los candidatos' });
+                  }
+            })
+    });
+
+router.get('/agendaCandidatos/:id_agenda',(req, res)=>{
+    const  { id_agenda } = req.params;
+            mysqlConeccion.query('select ac.id, c.nombre from agendas_candidatos ac join candidatos c ON c.id=ac.id_candidato  where ac.id_agenda=?',[id_agenda], (err, registros)=>{
+                if (!err) {
+                    res.json(registros);
+                  } else {
+                    console.error(err);
+                    res.status(500).json({ error: 'Error al obtener los candidatos' });
+                  }
+            })
+    
+    });
+
+router.get('/anulaagenda/:id',(req, res)=>{
+    const  { id } = req.params;
+    mysqlConeccion.query("UPDATE agendas SET estado = 'B' WHERE id = ? AND estado = 'A'", [id], (err, registros)=>{
+        if (err) {
+            return res.status(500).json({ status: false, mensaje: 'No se pudo anular la agenda' });
+        }
+
+        if (!registros.affectedRows) {
+            return res.status(409).json({ status: false, mensaje: 'La agenda ya está dada de baja' });
+        }
+
+        res.json({ status: true });
+    });
+    
+    });
+
+router.get('/reactivaagenda/:id',(req, res)=>{
+    const { id } = req.params;
+    mysqlConeccion.query("UPDATE agendas SET estado = 'A' WHERE id = ? AND estado = 'B'", [id], (err, registros)=>{
+        if (err) {
+            return res.status(500).json({ status: false, mensaje: 'No se pudo reactivar la agenda' });
+        }
+
+        if (!registros.affectedRows) {
+            return res.status(409).json({ status: false, mensaje: 'La agenda no está dada de baja' });
+        }
+
+        res.json({ status: true });
+    });
+});
+
+
+router.get('/avisa_candidato/:id',(req, res)=>{
+    const  { id } = req.params;
+    let query=`UPDATE agendas SET  avisa_candidato='S' WHERE id='${id}'`;
+    mysqlConeccion.query(query, (err, registros)=>{
+        if(!err){
+            res.json({
+                status: true
+            });
+    
+        }else{
+            console.log(err)
+        }
+    })
+    
+    });   
+router.get('/avisa_agrupacion/:id',(req, res)=>{
+    const  { id } = req.params;
+    let query=`UPDATE agendas SET avisa_agrupacion='S' WHERE id='${id}'`;
+    mysqlConeccion.query(query, (err, registros)=>{
+        if(!err){
+            res.json({
+                status: true
+            });
+    
+        }else{
+            console.log(err)
+        }
+    })
+    
+    });    
+
+router.put('/agenda' , (req, res)=>{
+const { tematica, id_circuito, referente_nombre, referente_telefono, id_candidato, fecha, hora, id_agrupacion, direccion, ubicacion, tipo_reunion, id_agenda, cantidad_personas } =req.body  
+console.log(req.body)
+let query=`UPDATE agendas SET tematica='${tematica}', id_circuito='${id_circuito}', referente_nombre='${referente_nombre}', referente_telefono='${referente_telefono}', cantidad_personas='${cantidad_personas}', id_candidato='0', fecha='${fecha}', hora='${hora}', id_agrupacion='${id_agrupacion}', direccion='${direccion}', ubicacion='${ubicacion}', tipo_reunion='${tipo_reunion}' WHERE id='${id_agenda}' AND estado='A'`;
+mysqlConeccion.query(query, (err, registros)=>{
+    if(!err){
+        if (!registros.affectedRows) {
+            return res.status(409).json({ status: false, mensaje: 'No se puede editar una agenda dada de baja' });
+        }
+        const id_agenda_insertado = id_agenda;
+            let inserts = id_candidato.map(c => [id_agenda_insertado, c.id]);
+            if (inserts.length > 0) {
+                let insertCandidatosQuery = `INSERT INTO agendas_candidatos (id_agenda, id_candidato) VALUES ?`;
+
+                mysqlConeccion.query(insertCandidatosQuery, [inserts], (err2, result2) => {
+                    if (!err2) {
+                        res.json({
+                            status: true
+                        });
+                
+                    } 
+                    
+                });
+            
+
+            }
+    }    
+});
+
+  
+});
+
+ //////////////////////////////////////
+   ////////////////usuarios//////////////
+   /////////////////////////////////////
+router.post('/usuarios', async(req, res)=>{
+    const {usuario, telefono, apellido_nombre, rol, id_agrupacion, id_candidato, password} =req.body
+    let hash = bcrypt.hashSync(password,10);
+    
+// aca  consulto si existe ya ese nombre en la bd
+    let query=`INSERT INTO usuarios (usuario, password, telefono, apellido_nombre, rol, id_agrupacion, id_candidato, estado) VALUES ('${usuario}','${hash}','${telefono}','${apellido_nombre.toUpperCase()}','${rol}','${id_agrupacion}','${id_candidato}','A')`;
+    // let query=`INSERT INTO usuarios (usuario, password, telefono, apellido_nombre, estado) VALUES ('${usuario}','${hash}','${telefono}','${apellido_nombre}','A')`;
+    console.log(query)
+    mysqlConeccion.query(query, (err, registros)=>{
+        if(!err){
+            res.json({
+                status: true,
+                mensaje:"El usuario se creo correctamente"
+            });
+        }else{
+            res.json({
+                status: false,
+                mensaje:"Hubo un error en el servidor.La accion no se realizo"
+            });
+            // res.send('Ocurrio un error desde el servidor'+err);
+        }
+    })
+});
+////////
+router.get('/usuarios', (req, res)=>{
+    mysqlConeccion.query('select u.*, c.nombre candidato, a.nombre agrupacion FROM usuarios u LEFT JOIN agrupaciones a ON a.id=u.id_agrupacion left join candidatos c on c.id=u.id_candidato', (err, registro)=>{
+        if(!err){
+            res.json(registro);
+        }else{
+            console.log(err)
+        }
+    })  
+});
+
+router.post('/cambiopass', (req, res)=>{
+    const { id_usuario, pass } =req.body  
+    let hash = bcrypt.hashSync(pass,10);
+    console.log(req.body)
+    let query=`UPDATE usuarios SET  password='${hash}' WHERE id_usuario='${id_usuario}'`;
+    mysqlConeccion.query(query, (err, registros)=>{
+        if(!err){
+            res.json({
+                status: true
+            });
+
+        }else{
+            console.log(err)
+        }
+    })
+});
+
+//////////////////////////////////
+//////////////////////////////////
+router.post('/reporte_agrupaciones', (req, res)=>{
+    const { id_circuito_filtro, fecha_desde , fecha_hasta, id_candidato_filtro, id_agrupacion_filtro } =req.body  
+    // console.log(req.body)
+    let query='SELECT COUNT(a.id) cantidad, ag.nombre  agrupacion FROM agendas a LEFT join candidatos c on c.id=a.id_candidato LEFT join agrupaciones ag on ag.id=a.id_agrupacion WHERE 1'
+    if(id_circuito_filtro){
+        query=query +` AND a.id_circuito = '${id_circuito_filtro}'`;
+    }
+
+    if(id_candidato_filtro){
+        query=query +` AND a.id_candidato = '${id_candidato_filtro}'`;
+    }
+
+    if(id_agrupacion_filtro){
+        query=query +` AND a.id_agrupacion = '${id_agrupacion_filtro}'`;
+    }
+
+    if(fecha_desde){
+        query=query +` AND fecha >= '${fecha_desde}'`;
+    }
+    if(fecha_hasta){
+        query=query +` AND fecha <= '${fecha_hasta}'`;
+    }
+    query=query +` GROUP by id_agrupacion ORDER BY cantidad DESC`;
+    mysqlConeccion.query(query, (err, registro)=>{
+        if(!err){
+            res.json(registro);
+        }else{
+            console.log(err)
+        }
+    })  
+});
+
+router.post('/reporte_candidatos', (req, res)=>{
+    const { id_circuito_filtro, fecha_desde , fecha_hasta, id_candidato_filtro, id_agrupacion_filtro } =req.body  
+    let query='SELECT COUNT(a.id) cantidad, c.nombre  candidato FROM agendas a LEFT join candidatos c on c.id=a.id_candidato LEFT join agrupaciones ag on ag.id=a.id_agrupacion WHERE 1'
+    if(id_circuito_filtro){
+        query=query +` AND a.id_circuito = '${id_circuito_filtro}'`;
+    }
+
+    if(id_candidato_filtro){
+        query=query +` AND a.id_candidato = '${id_candidato_filtro}'`;
+    }
+
+    if(id_agrupacion_filtro){
+        query=query +` AND a.id_agrupacion = '${id_agrupacion_filtro}'`;
+    }
+
+    if(fecha_desde){
+        query=query +` AND fecha >= '${fecha_desde}'`;
+    }
+    if(fecha_hasta){
+        query=query +` AND fecha <= '${fecha_hasta}'`;
+    }
+    query=query +` GROUP by id_candidato ORDER BY cantidad DESC`;
+    mysqlConeccion.query(query, (err, registro)=>{
+        if(!err){
+            res.json(registro);
+        }else{
+            console.log(err)
+        }
+    })  
+});
+router.post('/reporte_circuitos', (req, res)=>{
+    const { id_circuito_filtro, fecha_desde , fecha_hasta, id_candidato_filtro, id_agrupacion_filtro } =req.body  
+    let query='SELECT COUNT(a.id) cantidad, a.id_circuito circuito FROM agendas a LEFT join candidatos c on c.id=a.id_candidato LEFT join agrupaciones ag on ag.id=a.id_agrupacion WHERE 1'
+    if(id_circuito_filtro){
+        query=query +` AND a.id_circuito = '${id_circuito_filtro}'`;
+    }
+
+    if(id_candidato_filtro){
+        query=query +` AND a.id_candidato = '${id_candidato_filtro}'`;
+    }
+
+    if(id_agrupacion_filtro){
+        query=query +` AND a.id_agrupacion = '${id_agrupacion_filtro}'`;
+    }
+
+    if(fecha_desde){
+        query=query +` AND fecha >= '${fecha_desde}'`;
+    }
+    if(fecha_hasta){
+        query=query +` AND fecha <= '${fecha_hasta}'`;
+    }
+    query=query +` GROUP by id_circuito ORDER BY id_circuito ASC`;
+    mysqlConeccion.query(query, (err, registro)=>{
+        if(!err){
+            res.json(registro);
+        }else{
+            console.log(err)
+        }
+    })  
+});
+//////////////////////////////////
+//////////////////////////////////
+
+module.exports = router;

@@ -4,6 +4,7 @@
   "description": "backend del sistema de agenda",
   "main": "index.js",
   "scripts": {
+    "start": "node src/index.js",
     "dev": "nodemon src/index.js"
   },
   "author": "jponce",
